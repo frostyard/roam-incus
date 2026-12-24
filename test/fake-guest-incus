@@ -1,0 +1,53 @@
+#!/bin/sh
+# A stand-in for the incus client whose guest really changes users: `exec` runs its command in a user and mount
+# namespace of its own, as the very ids it is given, with FAKE_STATE's `home` at /srv and `passwd` at /etc/passwd.
+# The rest of FAKE_STATE: `place` (`<remote>:<instance> <project>`), `instance` and `list` (what the API answers, JSON),
+# `fails` (what the client says instead of anything, unless empty), `ignores` (`groups` or `user`: what exec gets wrong),
+# `swap` (the `instance` that takes over once the daemon was uploaded), `calls` (every call: its arguments ended by
+# \037, itself by \036).
+# It knows no verb but the two managed mode uses: any other call fails, and is in `calls`.
+set -eu
+printf '%s\037' "$@" >> "$FAKE_STATE/calls"; printf '\036' >> "$FAKE_STATE/calls"
+if [ -s "$FAKE_STATE/fails" ]; then cat "$FAKE_STATE/fails" >&2; exit 1; fi
+read -r named project < "$FAKE_STATE/place"
+case "$1" in
+query)
+	case "$2" in
+	"${named%%:*}:/1.0/instances/${named#*:}?recursion=1&project=$project") cat "$FAKE_STATE/instance" ;;
+	"${named%%:*}:/1.0/instances?recursion=1&project=$project") cat "$FAKE_STATE/list" ;;
+	*) echo "Error: Instance not found" >&2; exit 1 ;;
+	esac
+	;;
+exec)
+	grep -q '"status_code":103' "$FAKE_STATE/instance" || { echo "Error: Instance is not running" >&2; exit 1; }
+	[ "$2 $3 $4" = "$named --project $project" ] || { echo "Error: Instance not found" >&2; exit 1; }
+	shift 4
+	uid=0 gid=0 cwd=/ upload=
+	while [ "$1" != -- ]; do
+		case "$1" in
+		--user) uid=$2; shift ;;
+		--group) gid=$2; shift ;;
+		--cwd) cwd=$2; shift ;;
+		--env) export "$2"; shift ;;
+		--force-noninteractive) ;;
+		*) echo "Error: unknown flag: $1" >&2; exit 1 ;;
+		esac
+		shift
+	done
+	shift
+	groups=--clear-groups
+	case $(cat "$FAKE_STATE/ignores" 2>/dev/null || true) in groups) groups="--groups 0,$gid" ;; user) uid=0 ;; esac
+	# `$groups` is two words or one.
+	set -- unshare --user --map-auto --map-root-user --mount sh -c '
+		mount --bind "$FAKE_STATE/home" /srv && mount --bind "$FAKE_STATE/passwd" /etc/passwd && cd "$1" || exit 70
+		shift; exec setpriv "$@"' sh "$cwd" --reuid "$uid" --regid "$gid" $groups -- "$@"
+	case "$*" in *"cat > \"\$t\""*) upload=1 ;; esac
+	if [ -n "$upload" ] && [ -e "$FAKE_STATE/swap" ]; then
+		"$@"; mv "$FAKE_STATE/swap" "$FAKE_STATE/instance"; exit
+	fi
+	exec "$@"
+	;;
+*)
+	echo "Error: the stand-in knows no $1" >&2; exit 64
+	;;
+esac

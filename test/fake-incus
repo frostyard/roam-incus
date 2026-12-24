@@ -1,0 +1,34 @@
+#!/bin/sh
+# A stand-in for the incus client: one instance, `local:lab/dev`, whose commands run on this machine with FAKE_HOME as
+# root's home. FAKE_STATE holds its files: `type`, `status` (102 stopped, 103 running), `asks` (how often the agent of a
+# virtual machine still doesn't answer), `calls` (every command, for the test).
+set -eu
+echo "$*" >> "$FAKE_STATE/calls"
+case "$1" in
+query)
+	type=$(cat "$FAKE_STATE/type"); status=$(cat "$FAKE_STATE/status"); asks=$(cat "$FAKE_STATE/asks")
+	case "$2" in "local:/1.0/instances/dev?recursion=1&project=lab") ;; *) echo "Error: Instance not found" >&2; exit 1 ;; esac
+	processes=1
+	if [ "$type" = virtual-machine ] && [ "$status" = 103 ] && [ "$asks" -gt 0 ]; then
+		processes=-1; echo $((asks - 1)) > "$FAKE_STATE/asks"
+	fi
+	echo "{\"name\":\"dev\",\"type\":\"$type\",\"status_code\":$status,\"state\":{\"processes\":$processes,\"os_info\":$(cat "$FAKE_STATE/os")}}"
+	;;
+start)
+	echo 103 > "$FAKE_STATE/status"
+	;;
+exec)
+	[ "$(cat "$FAKE_STATE/status")" = 103 ] || { echo "Error: Instance is not running" >&2; exit 1; }
+	while [ "$1" != -- ]; do shift; done
+	shift
+	# The account's home: root's /root stands in the test's folder.
+	first=$(printf %s "$1" | sed "s|^/root|$FAKE_HOME|"); shift
+	n=$#
+	while [ "$n" -gt 0 ]; do
+		arg=$(printf %s "$1" | sed "s|^/root|$FAKE_HOME|"); shift
+		set -- "$@" "$arg"; n=$((n - 1))
+	done
+	cd "$FAKE_HOME"
+	HOME=$FAKE_HOME exec "$first" "$@"
+	;;
+esac
