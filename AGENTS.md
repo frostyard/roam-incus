@@ -4,8 +4,8 @@ A plugin for Pi Roam that makes Incus containers and virtual machines usable as 
 [docs/design/overview.md](docs/design/overview.md); managed mode's contract is
 [docs/specs/managed-mode.md](docs/specs/managed-mode.md).
 
-This file is the canonical agent instructions. `CLAUDE.md`, `GEMINI.md`, `.cursorrules` and
-`.github/copilot-instructions.md` are symlinks to it.
+This file is the canonical agent instructions; `CLAUDE.md` only includes it. The repository holds no symlinks: Pi refuses
+to install a plugin that has one ([ADR-0001](docs/adr/0001-keep-the-repository-free-of-symlinks.md)).
 
 ## Commands
 

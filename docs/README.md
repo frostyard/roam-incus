@@ -11,7 +11,7 @@
 
 ## Index
 
-- Decisions: none yet.
+- Decisions: [0001 — Keep the repository free of symlinks](adr/0001-keep-the-repository-free-of-symlinks.md).
 - Design: [overview](design/overview.md), how a connection works, who may do what, and the files.
 - Specs: [managed mode](specs/managed-mode.md), the policy file, enrollment, every call to Incus, and the known gaps.
 - Plans: none yet.

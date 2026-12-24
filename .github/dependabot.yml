@@ -23,3 +23,8 @@ updates:
     groups:
       npm:
         patterns: ["*"]
+    # Pi Roam's shared TypeScript and Biome configs fit the versions Pi Roam pins. Move these with @earendil-works/pi-roam.
+    ignore:
+      - dependency-name: "@biomejs/biome"
+      - dependency-name: "@types/node"
+      - dependency-name: "typescript"
