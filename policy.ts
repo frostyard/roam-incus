@@ -1,4 +1,4 @@
-// Which instances this Pi may use, as the device policy says it (`/etc/pi/bjk.incus.json` on Linux; target §28). Without
+// Which instances this Pi may use, as the device policy says it (`/etc/pi/bjk.incus.json` on Linux). Without
 // the file: every instance the server's `incus` reaches (personal mode). With it: one project's instances, as one user
 // who is not root, never started (managed mode). A file that isn't good now blocks them all.
 // Only the device policy's file counts. It is root's, on a path that is root's; the Pi's own config folder is the server

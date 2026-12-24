@@ -1,0 +1,41 @@
+{
+	"schema_version": 2,
+	"default_level": "L3",
+	"paths": [
+		{
+			"glob": ".github/risk-paths.json",
+			"level": "L2",
+			"why": "governance: the high-risk path list"
+		},
+		{
+			"glob": ".github/workflows/**",
+			"level": "L2",
+			"why": "workflow-and-permissions: CI, the PR triage caller and token permissions"
+		},
+		{
+			"glob": "incus.ts",
+			"level": "L2",
+			"why": "privileged-helpers: every call to the incus client, which is as good as root on its host"
+		},
+		{
+			"glob": "incus-connection.ts",
+			"level": "L2",
+			"why": "privileged-helpers: enters an instance and becomes the chosen user there"
+		},
+		{
+			"glob": "policy.ts",
+			"level": "L2",
+			"why": "authorization: reads the policy file that limits Pi to one project and one user"
+		},
+		{
+			"glob": "managed.ts",
+			"level": "L2",
+			"why": "authorization: checks an instance's identity against its enrollment"
+		},
+		{
+			"glob": "instance.ts",
+			"level": "L2",
+			"why": "authorization: who may choose an instance and who may work in it"
+		}
+	]
+}

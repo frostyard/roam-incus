@@ -1,11 +1,16 @@
 {
-	"name": "bjk-incus",
+	"name": "roam-incus",
 	"version": "0.2.0",
 	"description": "Incus containers and virtual machines as machines.",
 	"keywords": [
 		"pi-roam-plugin"
 	],
 	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/frostyard/roam-incus.git"
+	},
+	"private": true,
 	"type": "module",
 	"exports": {
 		"./contract": "./contract.ts"
