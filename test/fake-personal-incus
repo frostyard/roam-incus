@@ -1,0 +1,76 @@
+#!/bin/sh
+# Two local containers with separate homes. All commands run as the test runner; the exec and setpriv stubs mark
+# which guest and guest credentials would have run them. Nothing calls the host's Incus or changes users.
+set -eu
+case "${0##*/}" in
+getent)
+	[ "$1" = passwd ] || exit 64
+	case "$2" in
+	alice) echo 'alice:x:1234:1235::/root:/bin/sh' ;;
+	bob) echo 'bob:x:2345:2346::/root:/bin/sh' ;;
+	esac
+	# No match: return an empty answer without making the lookup fall back to the host's passwd file.
+	exit 0
+	;;
+setpriv)
+	if [ "$1" = --help ]; then echo ' --init-groups'; exit 0; fi
+	[ "$1 $3 $5 $6" = '--reuid --regid --init-groups --' ] || exit 64
+	case "$2:$4" in
+	1234:1235) INCUS_TEST_LOGIN=alice ;;
+	2345:2346) INCUS_TEST_LOGIN=bob ;;
+	*) exit 64 ;;
+	esac
+	shift 6
+	export INCUS_TEST_LOGIN
+	exec "$@"
+	;;
+incus) ;;
+*) exit 64 ;; # Including the su fallback: never try a real login.
+esac
+
+printf '%s\037' "$@" >> "$INCUS_TEST_STATE/calls"; printf '\036' >> "$INCUS_TEST_STATE/calls"
+case "$1" in
+query)
+	case "$2" in
+	'local:/1.0/instances/dev?recursion=1&project=lab'|'local:/1.0/instances/other?recursion=1&project=lab') ;;
+	*) echo 'Error: Instance not found' >&2; exit 1 ;;
+	esac
+	echo '{"type":"container","status_code":103,"state":{"processes":1,"os_info":null}}'
+	;;
+exec)
+	case "$2 $3 $4" in
+	'local:dev --project lab'|'local:other --project lab') INCUS_TEST_INSTANCE=${2#local:} ;;
+	*) echo 'Error: Instance not found' >&2; exit 1 ;;
+	esac
+	home=$INCUS_TEST_STATE/$INCUS_TEST_INSTANCE
+	shift 4
+	uid=0 gid=0
+	while [ "$1" != -- ]; do
+		case "$1" in
+		--user) uid=$2; shift ;;
+		--group) gid=$2; shift ;;
+		--cwd|--env) shift ;;
+		--force-noninteractive) ;;
+		*) exit 64 ;;
+		esac
+		shift
+	done
+	shift
+	case "$uid:$gid" in
+	0:0) INCUS_TEST_LOGIN=root ;;
+	1234:1235) INCUS_TEST_LOGIN=alice ;;
+	2345:2346) INCUS_TEST_LOGIN=bob ;;
+	*) exit 64 ;;
+	esac
+	# Put the daemon and every other /root path in the selected guest's temporary home.
+	n=$#
+	while [ "$n" -gt 0 ]; do
+		arg=$1; shift
+		case "$arg" in /root|/root/*) arg=$home${arg#/root} ;; esac
+		set -- "$@" "$arg"; n=$((n - 1))
+	done
+	cd "$home"
+	HOME=$home exec env INCUS_TEST_INSTANCE="$INCUS_TEST_INSTANCE" INCUS_TEST_LOGIN="$INCUS_TEST_LOGIN" "$@"
+	;;
+*) exit 64 ;;
+esac
